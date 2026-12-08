@@ -4,24 +4,28 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  RotateCcw,
   Scale,
   Trash2,
   X,
 } from 'lucide-react';
-import type { DossierSummary, HealthResponse } from '../../shared/types';
+import type { DossierSummary } from '../../shared/types';
+import type { HealthWithStorage } from '../api';
 
 interface SidebarProps {
   dossiers: DossierSummary[];
   activeDossierId: string | null;
   collapsed: boolean;
   mobileOpen: boolean;
-  health: HealthResponse | null;
+  health: HealthWithStorage | null;
+  isSandbox: boolean;
   loading: boolean;
   onToggleCollapse: () => void;
   onCloseMobile: () => void;
   onSelectDossier: (id: string) => void;
   onOpenNewDossier: () => void;
   onDeleteDossier: (id: string) => Promise<void>;
+  onResetSandbox: () => void;
 }
 
 export function Sidebar({
@@ -30,12 +34,14 @@ export function Sidebar({
   collapsed,
   mobileOpen,
   health,
+  isSandbox,
   loading,
   onToggleCollapse,
   onCloseMobile,
   onSelectDossier,
   onOpenNewDossier,
   onDeleteDossier,
+  onResetSandbox,
 }: SidebarProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -272,42 +278,79 @@ export function Sidebar({
         {/* Footer engine telemetry */}
         <div
           className={`border-t border-[#E5E2DC] shrink-0 ${
-            isSlim ? 'py-2.5 flex justify-center' : 'px-4 py-2.5'
+            isSlim ? 'py-2.5 flex flex-col items-center gap-2' : 'px-4 py-2.5 space-y-2'
           }`}
         >
           {isSlim ? (
-            <span
-              title={
-                health
-                  ? `API v${health.version} (${health.llmConfigured ? 'LLM + Deterministic' : 'Deterministic Engine'})`
-                  : 'Checking API status'
-              }
-              className={`w-2 h-2 rounded-full ${
-                health ? 'bg-[#0F766E]' : 'bg-[#B45309]'
-              }`}
-            />
-          ) : (
-            <div className="flex items-center justify-between text-[11px] text-[#6C737D]">
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    health ? 'bg-[#0F766E]' : 'bg-[#B45309]'
-                  }`}
-                />
-                <span className="font-mono-data text-[10px]">
-                  {health
-                    ? health.llmConfigured
-                      ? 'LLM + Rules Engine'
-                      : 'Deterministic Engine'
-                    : 'Connecting…'}
-                </span>
-              </div>
-              {health && (
-                <span className="font-mono-data text-[10px] text-[#8B919A]">
-                  v{health.version}
-                </span>
+            <>
+              <span
+                title={
+                  health
+                    ? `API v${health.version} (${health.llmConfigured ? 'LLM + Deterministic' : 'Deterministic Engine'}${isSandbox ? ' · Sandbox' : ''})`
+                    : 'Checking API status'
+                }
+                className={`w-2 h-2 rounded-full ${
+                  health ? 'bg-[#0F766E]' : 'bg-[#B45309]'
+                }`}
+              />
+              {isSandbox && (
+                <button
+                  type="button"
+                  onClick={onResetSandbox}
+                  title="Reset demo dossiers"
+                  aria-label="Reset demo dossiers"
+                  className="p-1 rounded text-[#6C737D] hover:bg-[#EAE7E0] hover:text-[#141619] btn-press"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
               )}
-            </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#6C737D]">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      health ? 'bg-[#0F766E]' : 'bg-[#B45309]'
+                    }`}
+                  />
+                  <span className="font-mono-data text-[10px] truncate">
+                    {health
+                      ? health.llmConfigured
+                        ? 'LLM + Rules'
+                        : 'Deterministic'
+                      : 'Connecting…'}
+                  </span>
+                  {isSandbox && (
+                    <span
+                      title="Changes are stored privately in your browser"
+                      className="font-mono-data text-[9px] uppercase tracking-[0.08em] px-1.5 py-0.5 rounded bg-[#FFFFFF] text-[#474D56] border border-[#D1CCC2] shrink-0"
+                    >
+                      Sandbox
+                    </span>
+                  )}
+                </div>
+                {health && (
+                  <span className="font-mono-data text-[10px] text-[#8B919A] shrink-0">
+                    v{health.version}
+                  </span>
+                )}
+              </div>
+
+              {isSandbox && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetSandbox();
+                    if (isMobileDrawer) onCloseMobile();
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 h-7 px-2.5 rounded border border-[#D1CCC2] bg-[#FFFFFF] text-[11px] font-medium text-[#474D56] hover:bg-[#EFECE4] hover:text-[#141619] btn-press"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset demo</span>
+                </button>
+              )}
+            </>
           )}
         </div>
       </aside>

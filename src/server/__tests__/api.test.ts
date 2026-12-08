@@ -181,6 +181,7 @@ describe('ClaimLens REST API', () => {
     const data = (await res.json()) as HealthResponse;
     expect(data.status).toBe('ok');
     expect(data.version).toBe('1.0.0');
+    expect(data.storageMode).toBe('server');
     expect(typeof data.llmConfigured).toBe('boolean');
     expect(typeof data.timestamp).toBe('string');
   });

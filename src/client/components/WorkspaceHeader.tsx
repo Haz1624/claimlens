@@ -64,13 +64,7 @@ export function WorkspaceHeader({
 
   const triggerExport = (format: ExportFormat) => {
     setExportOpen(false);
-    const url = api.getExportUrl(dossier.id, format);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${dossier.id}.${format === 'markdown' ? 'md' : 'json'}`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
+    void api.exportDossier(dossier, format);
   };
 
   return (

@@ -4,7 +4,7 @@ ClaimLens is a local-first research and verification workspace that ingests mult
 
 ![ClaimLens Workspace](docs/screenshot.png)
 
-> **Live Demo / Screenshot:** Replace `docs/screenshot.png` with a capture of the workspace once running (`npm run dev`). Three multi-source sample dossiers—covering *AI Data Center Energy & Grid Impact (2025–2026)*, *Solid-State EV Battery Commercialization Timeline*, and *Remote & Hybrid Work Productivity Meta-Analyses*—are pre-loaded on first launch.
+> Three multi-source sample dossiers—covering *AI Data Center Energy & Grid Impact (2025–2026)*, *Solid-State EV Battery Commercialization Timeline*, and *Remote & Hybrid Work Productivity Meta-Analyses*—are pre-loaded on first launch with verbatim citation spans and cross-source contradictions.
 
 ---
 
@@ -109,6 +109,31 @@ npm run build
 
 ---
 
+## Deploy to Cloudflare Workers
+
+ClaimLens supports one-command deployment to **Cloudflare Workers** in **Per-Visitor Sandbox** mode (configured via `wrangler.jsonc` with Static Assets from `dist/client`), while keeping the local Express server mode completely intact:
+
+```bash
+# 1. Authenticate with Cloudflare
+npx wrangler login
+
+# 2. Build the client bundle and deploy the Worker + Static Assets
+npm run deploy:cf
+```
+
+In Cloudflare Workers mode, `GET /api/health` reports `storageMode: "sandbox"`:
+- Each visitor gets a private, isolated `localStorage` workspace auto-seeded with the 3 sample dossiers, plus a **Reset demo** button in the sidebar to restore defaults at any time.
+- The Cloudflare Worker (`src/worker/index.ts`) runs live verification (`/api/analyze`), SSRF-guarded URL ingestion (`/api/ingest-url`), and Markdown/JSON report export (`/api/export`) on the edge, reusing the exact same TypeScript verification engine (`src/engine/`).
+- To enable optional LLM-assisted extraction on the edge, bind a provider secret:
+
+```bash
+npx wrangler secret put GEMINI_API_KEY
+# or
+npx wrangler secret put OPENAI_API_KEY
+```
+
+---
+
 ## Environment Variables
 
 ClaimLens runs with **zero environment variables required**. Set any of the following in `.env` or your shell to customize runtime behavior:
@@ -125,11 +150,13 @@ ClaimLens runs with **zero environment variables required**. Set any of the foll
 
 ## API Endpoints
 
+### Local Express Server (`storageMode: "server"`)
+
 All 11 endpoints are served under `/api` (proxied from the Vite dev server to `http://localhost:3001`).
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Service health check (`status`, `version`, `llmConfigured`, `timestamp`). |
+| `GET` | `/api/health` | Service health check (`status`, `version`, `storageMode`, `llmConfigured`, `timestamp`). |
 | `GET` | `/api/dossiers` | List all research dossiers with source, claim, and contradiction counts. |
 | `POST` | `/api/dossiers` | Create a new research dossier (`title`, `topic`, optional `description` and `sources`). |
 | `GET` | `/api/dossiers/:id` | Fetch a full dossier including sources, extracted claims, citation spans, and contradictions. |
@@ -141,6 +168,17 @@ All 11 endpoints are served under `/api` (proxied from the Vite dev server to `h
 | `POST` | `/api/dossiers/:id/analyze` | Run the verification engine (`mode`: `deterministic` \| `llm`, optional `minConfidence`) across all dossier sources. |
 | `GET` | `/api/dossiers/:id/export?format=markdown\|json` | Download the dossier audit report as a Markdown or JSON attachment. |
 
+### Cloudflare Worker Edge API (`storageMode: "sandbox"`)
+
+When deployed to Cloudflare Workers (`src/worker/index.ts`), dossier CRUD lives in each visitor's `localStorage` and the Worker handles stateless edge endpoints (delegating non-API requests to `env.ASSETS`):
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Health check returning `storageMode: "sandbox"` and `llmConfigured` status. |
+| `POST` | `/api/analyze` | Run the verification engine against a submitted dossier payload (`{ dossier, mode?, minConfidence? }`). |
+| `POST` | `/api/ingest-url` | Fetch and extract a public `http://`/`https://` URL (SSRF-guarded, 10s timeout, 2 MB cap) into a `SourceDocument`. |
+| `POST` | `/api/export` | Generate a downloadable Markdown or JSON report attachment from a submitted dossier payload. |
+
 ---
 
 ## Project Structure
@@ -148,8 +186,9 @@ All 11 endpoints are served under `/api` (proxied from the Vite dev server to `h
 ```text
 claimlens/
 ├── src/
-│   ├── client/          # React 19 + Tailwind CSS v4 workspace UI & citation highlighter
-│   ├── server/          # Express 5 REST API, SSRF-safe URL ingestor & JSON store
+│   ├── client/          # React 19 + Tailwind CSS v4 workspace UI, citation highlighter & dual-mode API client
+│   ├── server/          # Express 5 REST API, SSRF-safe URL ingestor & local JSON store
+│   ├── worker/          # Cloudflare Workers edge handler (Per-Visitor Sandbox API + Static Assets)
 │   ├── engine/          # Claim extractor, citation matcher, contradiction detector & LLM adapter
 │   └── shared/          # Shared TypeScript domain models & 3 sample research dossiers
 ├── .github/workflows/   # CI pipeline (Node 20: typecheck, test, build)
@@ -157,6 +196,7 @@ claimlens/
 ├── docs/                # Workspace screenshot for README
 ├── index.html           # Vite entry HTML
 ├── vite.config.ts       # Vite & Vitest configuration (/api proxy -> :3001)
+├── wrangler.jsonc       # Cloudflare Workers & Static Assets deployment config
 ├── tsconfig.json        # Client & shared TypeScript config
 ├── tsconfig.server.json # Server & engine TypeScript config
 ├── package.json         # Scripts and dependencies

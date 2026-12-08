@@ -17,11 +17,14 @@ import type {
   CreateDossierRequest,
   DossierSummary,
   ExtractedClaim,
-  HealthResponse,
   IngestUrlRequest,
   ResearchDossier,
 } from '../shared/types';
-import { api } from './api';
+import {
+  api,
+  resetSandboxDossiers,
+  type HealthWithStorage,
+} from './api';
 import { AddSourceModal } from './components/AddSourceModal';
 import { ClaimsMatrix } from './components/ClaimsMatrix';
 import { ContradictionsView } from './components/ContradictionsView';
@@ -39,7 +42,7 @@ type AnalysisTab = 'claims' | 'contradictions';
 type MobilePane = 'analysis' | 'reader';
 
 export function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [health, setHealth] = useState<HealthWithStorage | null>(null);
   const [dossiers, setDossiers] = useState<DossierSummary[]>([]);
   const [activeDossierId, setActiveDossierId] = useState<string | null>(null);
   const [activeDossier, setActiveDossier] = useState<ResearchDossier | null>(null);
@@ -80,7 +83,7 @@ export function App() {
     return list;
   }, []);
 
-  // Initial load: health + dossier list
+  // Initial load: health first (detects server vs sandbox mode), then dossier list
   useEffect(() => {
     let cancelled = false;
 
@@ -88,12 +91,12 @@ export function App() {
       setLoadingList(true);
       setErrorBanner(null);
       try {
-        const [healthRes, list] = await Promise.all([
-          api.getHealth().catch(() => null),
-          api.listDossiers(),
-        ]);
+        const healthRes = await api.getHealth().catch(() => null);
         if (cancelled) return;
         setHealth(healthRes);
+
+        const list = await api.listDossiers();
+        if (cancelled) return;
         setDossiers(list);
         if (list.length > 0) {
           setActiveDossierId(list[0].id);
@@ -301,6 +304,28 @@ export function App() {
     setFocusedClaimId(claimId);
   };
 
+  const handleResetSandbox = () => {
+    const fresh = resetSandboxDossiers();
+    setDossiers(fresh);
+    setActiveJumpTarget(null);
+    setFocusedClaimId(null);
+    setLastRunMeta(null);
+    setErrorBanner(null);
+    const firstId = fresh[0]?.id ?? null;
+    if (firstId) {
+      setActiveDossierId(firstId);
+      void api.getDossier(firstId).then((data) => {
+        setActiveDossier(data);
+        setActiveSourceId(data.sources[0]?.id ?? null);
+      });
+    } else {
+      setActiveDossierId(null);
+      setActiveDossier(null);
+    }
+  };
+
+  const isSandbox = health?.storageMode === 'sandbox';
+
   return (
     <div className="h-screen w-screen overflow-hidden flex bg-[#FAF9F6] text-[#141619]">
       {/* Left Dossier Sidebar */}
@@ -310,12 +335,14 @@ export function App() {
         collapsed={sidebarCollapsed}
         mobileOpen={mobileSidebarOpen}
         health={health}
+        isSandbox={isSandbox}
         loading={loadingList}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onSelectDossier={(id) => setActiveDossierId(id)}
         onOpenNewDossier={() => setNewDossierOpen(true)}
         onDeleteDossier={handleDeleteDossier}
+        onResetSandbox={handleResetSandbox}
       />
 
       {/* Main Workspace Area */}

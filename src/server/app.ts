@@ -150,6 +150,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       status: 'ok',
       version,
       llmConfigured: mode === 'llm',
+      storageMode: 'server',
       timestamp: new Date().toISOString(),
     };
     res.json(payload);

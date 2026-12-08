@@ -173,6 +173,7 @@ export interface HealthResponse {
   status: 'ok';
   version: string;
   llmConfigured: boolean;
+  storageMode?: 'server' | 'sandbox';
   timestamp: string;
 }
 

@@ -9,6 +9,7 @@
     "dev:server": "tsx watch src/server/index.ts",
     "dev:client": "vite",
     "build": "vite build && npm run typecheck:server",
+    "deploy:cf": "npm run build && npx wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && npm run typecheck:server",
     "typecheck:server": "tsc -p tsconfig.server.json --noEmit"

@@ -1,6 +1,6 @@
 # ClaimLens — Multi-Source Research & Fact-Checking Workspace
 
-ClaimLens is a local-first research and verification workspace that ingests multiple sources, extracts atomic factual claims, maps every claim to exact character-offset citation spans, and flags quantitative and polarity contradictions across documents. It ships with a deterministic verification engine that runs out of the box with zero API keys and supports optional LLM adapters when deeper semantic extraction is needed.
+ClaimLens is a local-first research and verification workspace that ingests multiple sources, extracts atomic factual claims, maps every claim to exact character offset citation spans, and flags quantitative and polarity contradictions across documents. It ships with a deterministic verification engine that runs out of the box with zero API keys and supports optional LLM adapters when deeper semantic extraction is needed.
 
 ![ClaimLens Workspace](docs/screenshot.png)
 
@@ -60,7 +60,7 @@ flowchart LR
 Relying solely on third-party LLM APIs makes a research tool brittle, non-deterministic, and unusable offline or in CI. ClaimLens implements a deterministic heuristic/NLP verification pipeline (`src/engine/`) as the primary execution path: tests run fast, results are reproducible, and reviewers can clone and run the workspace without provisioning credentials. When `GEMINI_API_KEY` or `OPENAI_API_KEY` is configured, the engine can delegate extraction through an optional adapter behind the same typed interface, falling back cleanly to the local engine on error or quota exhaustion.
 
 ### 2. Exact Character-Offset Citation Spans
-Many fact-checking tools store citations as plain quoted strings and rely on fuzzy substring search in the frontend—which breaks on repeated phrases, punctuation normalization, or whitespace differences. ClaimLens stores `[startOffset, endOffset]` byte/character indices directly on each `CitationSpan` against the canonical source text. This guarantees unambiguous inline highlighting, deterministic scroll-to-evidence, and verifiable provenance when exporting audit reports.
+Many fact-checking tools store citations as plain quoted strings and rely on fuzzy substring search in the frontend which breaks on repeated phrases, punctuation normalization, or whitespace differences. ClaimLens stores `[startOffset, endOffset]` byte/character indices directly on each `CitationSpan` against the canonical source text. This guarantees unambiguous inline highlighting, deterministic scroll-to-evidence, and verifiable provenance when exporting audit reports.
 
 ### 3. Separating Numeric Divergence from Polarity Negation
 Factual contradictions fail in two distinct ways that require different matching logic:
@@ -73,7 +73,7 @@ Keeping these as separate detection passes avoids conflating minor rounding diff
 Treating all sources equally allows low-credibility notes or unvetted commentary to outweigh peer-reviewed papers or primary regulatory filings. Each `SourceDocument` carries a `reliabilityScore` that weights its citations when aggregating claim confidence and resolving `verified` vs. `contested` status, while still surfacing dissenting sources in the contradiction view so the analyst makes the final call.
 
 ### 5. Single-Package TypeScript Monorepo & JSON Persistence
-Client, server, verification engine, and shared domain contracts (`src/shared/types.ts`) live in one TypeScript package. End-to-end types stay in lockstep without workspace-linking overhead, and local JSON persistence keeps setup to a single `npm install` while remaining straightforward to swap for SQLite or Postgres behind the server storage module.
+Client, server, verification engine, and shared domain contracts (`src/shared/types.ts`) live in one TypeScript package. End-to-end types stay in lockstep without workspace linking overhead, and local JSON persistence keeps setup to a single `npm install` while remaining straightforward to swap for SQLite or Postgres behind the server storage module.
 
 ---
 
